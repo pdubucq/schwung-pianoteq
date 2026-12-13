@@ -1,0 +1,120 @@
+{
+  "title": "Pianoteq",
+  "children": [
+    {
+      "title": "Overview",
+      "lines": [
+        "Plays your own copy",
+        "of Pianoteq (Linux",
+        "ARM version) on the",
+        "Move. Pianoteq is",
+        "not included: buy",
+        "or try it at",
+        "modartt.com.",
+        "",
+        "Loading takes about",
+        "10 seconds; the slot",
+        "is silent until",
+        "Status (Setup page)",
+        "shows Ready."
+      ]
+    },
+    {
+      "title": "Presets",
+      "lines": [
+        "Instrument opens a",
+        "list of instruments.",
+        "Choosing one opens",
+        "its presets; turning",
+        "through them loads",
+        "each one.",
+        "",
+        "The list comes from",
+        "presets.tsv, made on",
+        "a computer with",
+        "tools/export_",
+        "presets.sh."
+      ]
+    },
+    {
+      "title": "Pages",
+      "children": [
+        {
+          "title": "Sound",
+          "lines": [
+            "Dynamics, Condition",
+            "(mint to worn),",
+            "Reverb Mix, Tone,",
+            "Low Cut, Time, and",
+            "Delay Mix.",
+            "",
+            "Knobs start at the",
+            "preset's own values.",
+            "Choosing a preset",
+            "resets them."
+          ]
+        },
+        {
+          "title": "Effects",
+          "lines": [
+            "FX 1-3 switch",
+            "Pianoteq's three",
+            "effect slots on or",
+            "off. The row below",
+            "shows which effect",
+            "the preset put in",
+            "each slot.",
+            "",
+            "For other effects,",
+            "switch Pianoteq's",
+            "off and add a",
+            "Schwung effect."
+          ]
+        },
+        {
+          "title": "Amp",
+          "lines": [
+            "Only shown when the",
+            "preset has Pianoteq's",
+            "Combo amp: Amp on/",
+            "off, Drive, Bass,",
+            "Mid, Treble and",
+            "Amp Mix."
+          ]
+        },
+        {
+          "title": "Setup",
+          "lines": [
+            "Gain: output level.",
+            "Buffer: blocks",
+            "rendered ahead. More",
+            "is safer, less is",
+            "faster.",
+            "Status: Loading or",
+            "Ready.",
+            "Xruns: blocks that",
+            "came too late."
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Velocity curves",
+      "lines": [
+        "Calibrate your",
+        "keyboard in desktop",
+        "Pianoteq, save the",
+        "curve as a .txt file",
+        "and copy it to",
+        "pianoteq/velocity/",
+        "in UserData (the",
+        "web manager's file",
+        "browser works).",
+        "",
+        "Reload the slot,",
+        "then pick it under",
+        "Velocity Curve."
+      ]
+    }
+  ]
+}

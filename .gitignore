@@ -1,0 +1,17 @@
+# Build output
+dist/
+build/
+*.tar.gz
+
+# Generated from your own Pianoteq copy - never part of the repository
+presets.tsv
+*.prefs
+
+# Python
+__pycache__/
+
+# Editor / OS
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store

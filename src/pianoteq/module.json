@@ -1,0 +1,359 @@
+{
+  "id": "pianoteq",
+  "name": "Pianoteq",
+  "abbrev": "PTQ",
+  "version": "0.5.0",
+  "description": "Plays your own copy of Pianoteq (Linux ARM version, not included) with presets, sound knobs, effect switches, amp and velocity curves. Setup: github.com/pdubucq/schwung-pianoteq",
+  "author": "Pascal Dubucq",
+  "license": "MIT",
+  "dsp": "dsp.so",
+  "api_version": 2,
+  "capabilities": {
+    "audio_out": true,
+    "audio_in": false,
+    "midi_in": true,
+    "midi_out": false,
+    "aftertouch": true,
+    "chainable": true,
+    "component_type": "sound_generator",
+    "ui_hierarchy": {
+      "levels": {
+        "root": {
+          "name": "Pianoteq",
+          "list_param": "preset",
+          "count_param": "preset_count",
+          "name_param": "preset_name",
+          "params": [
+            {
+              "level": "instruments",
+              "label": "Instrument"
+            },
+            {
+              "key": "dynamics",
+              "name": "Dynamics",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "condition",
+              "name": "Condition",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "reverb_mix",
+              "name": "Rev Mix",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "reverb_tone",
+              "name": "Rev Tone",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "reverb_lowcut",
+              "name": "Rev LowCut",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "reverb_duration",
+              "name": "Rev Time",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "delay_mix",
+              "name": "Delay Mix",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "fx1_on",
+              "name": "FX 1",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ]
+            },
+            {
+              "key": "fx2_on",
+              "name": "FX 2",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ]
+            },
+            {
+              "key": "fx3_on",
+              "name": "FX 3",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ]
+            },
+            {
+              "key": "fx1_type",
+              "name": "FX 1 Type",
+              "type": "enum",
+              "options": [
+                "--",
+                "Delay",
+                "EQ",
+                "Compressor",
+                "Compressor 2",
+                "Amp",
+                "Amp MG10",
+                "Fuzz",
+                "Tremolo",
+                "Chorus",
+                "Flanger",
+                "Phaser",
+                "Wah",
+                "Noise",
+                "Air",
+                "LVerb",
+                "Other"
+              ],
+              "access": "read"
+            },
+            {
+              "key": "fx2_type",
+              "name": "FX 2 Type",
+              "type": "enum",
+              "options": [
+                "--",
+                "Delay",
+                "EQ",
+                "Compressor",
+                "Compressor 2",
+                "Amp",
+                "Amp MG10",
+                "Fuzz",
+                "Tremolo",
+                "Chorus",
+                "Flanger",
+                "Phaser",
+                "Wah",
+                "Noise",
+                "Air",
+                "LVerb",
+                "Other"
+              ],
+              "access": "read"
+            },
+            {
+              "key": "fx3_type",
+              "name": "FX 3 Type",
+              "type": "enum",
+              "options": [
+                "--",
+                "Delay",
+                "EQ",
+                "Compressor",
+                "Compressor 2",
+                "Amp",
+                "Amp MG10",
+                "Fuzz",
+                "Tremolo",
+                "Chorus",
+                "Flanger",
+                "Phaser",
+                "Wah",
+                "Noise",
+                "Air",
+                "LVerb",
+                "Other"
+              ],
+              "access": "read"
+            },
+            {
+              "level": "amp",
+              "label": "Amp",
+              "visible_if": {
+                "param": "amp_present",
+                "truthy": true
+              }
+            },
+            {
+              "level": "velocity",
+              "label": "Velocity Curve"
+            },
+            {
+              "level": "setup",
+              "label": "Setup"
+            }
+          ],
+          "knobs": [
+            "dynamics",
+            "condition",
+            "reverb_mix",
+            "reverb_tone",
+            "reverb_lowcut",
+            "reverb_duration",
+            "delay_mix",
+            null,
+            "fx1_on",
+            "fx2_on",
+            "fx3_on",
+            null,
+            "fx1_type",
+            "fx2_type",
+            "fx3_type",
+            null
+          ]
+        },
+        "instruments": {
+          "name": "Instrument",
+          "items_param": "instrument_list",
+          "select_param": "instrument",
+          "navigate_to": "root"
+        },
+        "amp": {
+          "name": "Amp",
+          "visible_if": {
+            "param": "amp_present",
+            "truthy": true
+          },
+          "params": [
+            {
+              "key": "amp_on",
+              "name": "Amp",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ]
+            },
+            {
+              "key": "amp_drive",
+              "name": "Drive",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "amp_bass",
+              "name": "Bass",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "amp_mid",
+              "name": "Mid",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "amp_treble",
+              "name": "Treble",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "amp_mix",
+              "name": "Amp Mix",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            }
+          ],
+          "knobs": [
+            "amp_on",
+            "amp_drive",
+            "amp_bass",
+            "amp_mid",
+            "amp_treble",
+            "amp_mix"
+          ]
+        },
+        "velocity": {
+          "name": "Velocity Curve",
+          "items_param": "velocity_list",
+          "select_param": "velocity_curve"
+        },
+        "setup": {
+          "name": "Setup",
+          "params": [
+            {
+              "key": "gain",
+              "name": "Gain",
+              "type": "float",
+              "min": -24,
+              "max": 12,
+              "step": 0.5,
+              "default": -6,
+              "unit": "dB"
+            },
+            {
+              "key": "buffer",
+              "name": "Buffer",
+              "short_name": "Buffer",
+              "type": "int",
+              "min": 1,
+              "max": 8,
+              "step": 1,
+              "default": 2
+            },
+            {
+              "key": "status",
+              "name": "Status",
+              "type": "enum",
+              "options": [
+                "Loading",
+                "Ready",
+                "Not found",
+                "Error"
+              ],
+              "access": "read"
+            },
+            {
+              "key": "underruns",
+              "name": "Underruns",
+              "short_name": "Xruns",
+              "type": "int",
+              "min": 0,
+              "max": 999999,
+              "step": 1,
+              "access": "read"
+            }
+          ],
+          "knobs": [
+            "gain",
+            "buffer",
+            "status",
+            "underruns"
+          ]
+        }
+      }
+    }
+  },
+  "component_type": "sound_generator"
+}
