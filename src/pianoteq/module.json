@@ -2,7 +2,7 @@
   "id": "pianoteq",
   "name": "Pianoteq",
   "abbrev": "PTQ",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Plays your own copy of Pianoteq (Linux ARM version, not included) with presets, sound knobs, effect switches, amp and velocity curves. Setup: github.com/pdubucq/schwung-pianoteq",
   "author": "Pascal Dubucq",
   "license": "MIT",
