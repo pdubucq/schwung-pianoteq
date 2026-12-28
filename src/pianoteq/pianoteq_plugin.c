@@ -47,7 +47,7 @@
  * with the preset, and only its switch and eight unnamed parameters are
  * exposed. So Delay Mix and the amp knobs follow whichever slot holds the
  * current preset's delay / "Combo" amp, and the slot switches are per slot. */
-enum { K_PARAM, K_DELAY_MIX, K_FX_SWITCH, K_AMP_SWITCH, K_AMP_PARAM };
+enum { K_PARAM, K_DELAY_MIX, K_FX_SWITCH, K_AMP_SWITCH, K_AMP_PARAM, K_SWITCH };
 typedef struct {
     const char *key, *label;
     int kind;
@@ -71,12 +71,35 @@ static const knob_def_t KNOBS[] = {
     { "amp_mid", "Mid", K_AMP_PARAM, NULL, 3 },
     { "amp_treble", "Treble", K_AMP_PARAM, NULL, 4 },
     { "amp_mix", "Amp Mix", K_AMP_PARAM, NULL, 1 },
+    /* Strike and Mics. The Standard licence's own parameters: Pianoteq Stage
+     * locks these, except damper_noise, stereo_width, mic_1_bus_1_pan and the
+     * mic 2-4 switches, which Stage allows. Which of them show is decided by
+     * the standard_licence switch (Setup), not here. */
+    { "hammer_hardness", "Hardness", K_PARAM, "hammer_hardness", 0 },
+    { "hammer_tone", "Hammer Tone", K_PARAM, "hammer_tone", 0 },
+    { "strike_point", "Strike Point", K_PARAM, "strike_point", 0 },
+    { "soft_level", "Soft Level", K_PARAM, "soft_level", 0 },
+    { "pickup_distance", "Pickup Dist", K_PARAM, "pickup_distance", 0 },
+    { "pickup_symmetry", "Pickup Sym", K_PARAM, "pickup_symmetry", 0 },
+    { "hammer_tine_noise", "Tine Noise", K_PARAM, "hammer_tine_noise", 0 },
+    { "damper_noise", "Damper Noise", K_PARAM, "damper_noise", 0 },
+    { "stereo_width", "Width", K_PARAM, "stereo_width", 0 },
+    { "mic_1_bus_1_pan", "Mic 1 Pan", K_PARAM, "mic_1_bus_1_pan", 0 },
+    { "mic_2_mic_switch", "Mic 2", K_SWITCH, "mic_2_mic_switch", 0 },
+    { "mic_3_mic_switch", "Mic 3", K_SWITCH, "mic_3_mic_switch", 0 },
+    { "mic_4_mic_switch", "Mic 4", K_SWITCH, "mic_4_mic_switch", 0 },
+    { "mic_delay_compensation", "Delay Comp", K_SWITCH, "mic_delay_compensation", 0 },
+    { "lid", "Lid", K_SWITCH, "lid", 0 },
+    { "lid_position", "Lid Pos", K_PARAM, "lid_position", 0 },
 };
 #define N_KNOBS ((int)(sizeof KNOBS / sizeof KNOBS[0]))
+_Static_assert(N_KNOBS <= 32, "user_mask and dirty_mask are 32-bit: one bit per knob");
 #define N_BASE_KNOBS 7 /* dynamics..delay_mix: every preset row carries these */
 #define KNOB_FX1 7
 #define KNOB_AMP_ON 10
-static int is_switch(int k) { return KNOBS[k].kind == K_FX_SWITCH || KNOBS[k].kind == K_AMP_SWITCH; }
+static int is_switch(int k) {
+    return KNOBS[k].kind == K_FX_SWITCH || KNOBS[k].kind == K_AMP_SWITCH || KNOBS[k].kind == K_SWITCH;
+}
 
 /* Effect types as presets.tsv names them, and as the effect page shows them. */
 static const char *const FX_CODES[] = { "empty", "delay", "eq", "comp", "comp2", "combo", "mg10",
@@ -360,6 +383,7 @@ typedef struct {
     int group;
     int has_knobs;            /* knob values known from presets.tsv */
     float knob[N_KNOBS];      /* the preset's own values, 0..1 */
+    unsigned knob_known;      /* bit i: presets.tsv gave knob i a value */
     int delay_slot;           /* effect slot holding the delay, 1..3, 0 = none */
     int delay_switch;         /* whether the preset has that slot switched on */
     int fx_type[4];           /* per slot 1..3: index into FX_CODES */
@@ -382,6 +406,7 @@ typedef struct {
 
     atomic_int buffer_blocks;
     _Atomic float gain_db;
+    atomic_int standard_licence; /* 1 = the user's licence is Standard, not Stage */
     atomic_int status;
     atomic_uint underruns;
     char error[256];
@@ -402,6 +427,12 @@ typedef struct {
      * name; get_param echoes it so a read-back matches what was written. */
     char pending_instrument[NAME_LEN], pending_preset[NAME_LEN];
     atomic_int pending;
+
+    /* Track the currently-selected instrument and preset names (custom or factory).
+     * When get_param("state") is asked, it returns these so custom presets are
+     * retained across set changes (they're not in the factory presets table). */
+    char cur_instrument[NAME_LEN], cur_preset_name[NAME_LEN];
+    pthread_mutex_t cur_name_lock;
 
     /* Knobs the user has turned since the preset was chosen (user_mask), and
      * which of those the worker still has to send (dirty_mask). */
@@ -514,6 +545,7 @@ static void parse_knob_values(preset_t *p, const char *s) {
         for (int i = 0; i < N_KNOBS; i++)
             if (strlen(KNOBS[i].key) == klen && !strncmp(s, KNOBS[i].key, klen)) {
                 p->knob[i] = v;
+                p->knob_known |= 1u << i;
                 found += i < N_BASE_KNOBS;
             }
         if (klen == 10 && !strncmp(s, "delay_slot", 10)) p->delay_slot = (int)v;
@@ -883,6 +915,9 @@ static void send_knobs(inst_t *in, unsigned mask) {
         case K_PARAM:
             seq_patch_set(in, in->urid_knob[i], v);
             break;
+        case K_SWITCH:
+            seq_patch_set(in, in->urid_knob[i], v >= 0.5f ? 1.0f : 0.0f);
+            break;
         case K_FX_SWITCH:
             seq_patch_set(in, in->urid_fx_switch[k->index], v >= 0.5f ? 1.0f : 0.0f);
             break;
@@ -1029,8 +1064,10 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
     snprintf(in->module_dir, sizeof in->module_dir, "%s", module_dir);
     atomic_store(&in->buffer_blocks, 2);
     atomic_store(&in->gain_db, -6.0f);
+    atomic_store(&in->standard_licence, 1);
     atomic_store(&in->status, ST_LOADING);
     in->applied_preset = -1;
+    pthread_mutex_init(&in->cur_name_lock, NULL);
     sem_init(&in->wake, 0, 0);
     /* create_instance runs on the slot loader (SCHED_OTHER), and instantiate
      * takes ~9 s, so it happens on the worker while the slot renders silence. */
@@ -1049,6 +1086,7 @@ static void v2_destroy_instance(void *instance) {
     sem_post(&in->wake);
     pthread_join(in->thread, NULL);
     sem_destroy(&in->wake);
+    pthread_mutex_destroy(&in->cur_name_lock);
     free_presets(in);
     free(in);
 }
@@ -1094,7 +1132,9 @@ static float knob_value(inst_t *in, int i) {
         const preset_t *p = &in->presets[atomic_load(&in->cur_preset)];
         if (KNOBS[i].kind == K_DELAY_MIX && !p->delay_slot) return 0.0f;
         if ((KNOBS[i].kind == K_AMP_SWITCH || KNOBS[i].kind == K_AMP_PARAM) && !p->amp_slot) return 0.0f;
-        if (p->has_knobs) return p->knob[i];
+        /* Knobs added after presets.tsv was made have no column in it: show the
+         * fallback, not the 0 that a missing value leaves in the table. */
+        if (p->has_knobs && (p->knob_known & (1u << i))) return p->knob[i];
     }
     return is_switch(i) ? 0.0f : 0.5f;
 }
@@ -1141,6 +1181,7 @@ static void v2_set_param(void *instance, const char *key, const char *val) {
         }
     } else if (!strcmp(key, "gain")) atomic_store(&in->gain_db, clampf(strtof(val, NULL), -24, 12));
     else if (!strcmp(key, "buffer")) atomic_store(&in->buffer_blocks, (int)clampf(atoi(val), 1, 8));
+    else if (!strcmp(key, "standard_licence")) atomic_store(&in->standard_licence, switch_value(val) >= 0.5f);
     else if (!strcmp(key, "velocity_curve")) {
         if (!atomic_load_explicit(&in->curves_ready, memory_order_acquire)) return;
         atomic_store(&in->cur_curve, (int)clampf(atoi(val), 0, in->n_curves));
@@ -1157,6 +1198,8 @@ static void v2_set_param(void *instance, const char *key, const char *val) {
         float f;
         if (json_num(val, "gain", &f)) atomic_store(&in->gain_db, clampf(f, -24, 12));
         if (json_num(val, "buffer", &f)) atomic_store(&in->buffer_blocks, (int)clampf(f, 1, 8));
+        /* A set saved before the switch existed keeps the licence it has. */
+        if (json_num(val, "standard_licence", &f)) atomic_store(&in->standard_licence, f >= 0.5f);
         /* Turned knobs are saved; the rest follow the preset. */
         unsigned mask = 0;
         for (int i = 0; i < N_KNOBS; i++)
@@ -1184,6 +1227,12 @@ static void v2_set_param(void *instance, const char *key, const char *val) {
         if (table_ready(in)) {
             int i = find_preset(in, instrument, name);
             if (i >= 0) select_preset(in, i);
+            /* Save the instrument and preset names for retrieval in get_param.
+             * This ensures custom presets (not in the factory table) are retained. */
+            pthread_mutex_lock(&in->cur_name_lock);
+            snprintf(in->cur_instrument, sizeof in->cur_instrument, "%s", instrument);
+            snprintf(in->cur_preset_name, sizeof in->cur_preset_name, "%s", name);
+            pthread_mutex_unlock(&in->cur_name_lock);
             return;
         }
         memcpy(in->pending_instrument, instrument, NAME_LEN);
@@ -1196,6 +1245,8 @@ static void v2_set_param(void *instance, const char *key, const char *val) {
     "{\"key\":\"" key "\",\"name\":\"" name "\",\"type\":\"int\",\"min\":0,\"max\":100,\"step\":1},"
 #define SWITCH_PARAM(key, name) \
     "{\"key\":\"" key "\",\"name\":\"" name "\",\"type\":\"enum\",\"options\":[\"Off\",\"On\"]},"
+#define READOUT_PARAM(key, name) \
+    "{\"key\":\"" key "\",\"name\":\"" name "\",\"type\":\"enum\",\"options\":[\"Standard only\"],\"access\":\"read\"},"
 #define FX_TYPE_PARAM(key, name) \
     "{\"key\":\"" key "\",\"name\":\"" name "\",\"type\":\"enum\",\"options\":[\"--\",\"Delay\",\"EQ\"," \
     "\"Compressor\",\"Compressor 2\",\"Amp\",\"Amp MG10\",\"Fuzz\",\"Tremolo\",\"Chorus\",\"Flanger\"," \
@@ -1221,6 +1272,28 @@ static const char CHAIN_PARAMS_JSON[] =
     KNOB_PARAM("amp_mid", "Mid")
     KNOB_PARAM("amp_treble", "Treble")
     KNOB_PARAM("amp_mix", "Amp Mix")
+    KNOB_PARAM("hammer_hardness", "Hardness")
+    KNOB_PARAM("hammer_tone", "Hammer Tone")
+    KNOB_PARAM("strike_point", "Strike Point")
+    KNOB_PARAM("soft_level", "Soft Level")
+    KNOB_PARAM("pickup_distance", "Pickup Dist")
+    KNOB_PARAM("pickup_symmetry", "Pickup Sym")
+    KNOB_PARAM("hammer_tine_noise", "Tine Noise")
+    KNOB_PARAM("damper_noise", "Damper Noise")
+    KNOB_PARAM("stereo_width", "Width")
+    KNOB_PARAM("mic_1_bus_1_pan", "Mic 1 Pan")
+    SWITCH_PARAM("mic_2_mic_switch", "Mic 2")
+    SWITCH_PARAM("mic_3_mic_switch", "Mic 3")
+    SWITCH_PARAM("mic_4_mic_switch", "Mic 4")
+    SWITCH_PARAM("mic_delay_compensation", "Delay Comp")
+    SWITCH_PARAM("lid", "Lid")
+    KNOB_PARAM("lid_position", "Lid Pos")
+    /* default 1 ("On"): the Standard-only knobs show until a Stage user turns
+     * the switch off, so a fresh install presents the full editor. */
+    "{\"key\":\"standard_licence\",\"name\":\"Standard Licence\",\"type\":\"enum\","
+    "\"options\":[\"Off\",\"On\"],\"default\":1},"
+    READOUT_PARAM("strike_hint", "Licence")
+    READOUT_PARAM("mics_hint", "Licence")
     "{\"key\":\"gain\",\"name\":\"Gain\",\"type\":\"float\",\"min\":-24,\"max\":12,\"step\":0.5,\"default\":-6,\"unit\":\"dB\"},"
     "{\"key\":\"buffer\",\"name\":\"Buffer\",\"short_name\":\"Buffer\",\"type\":\"int\",\"min\":1,\"max\":8,\"step\":1,\"default\":2},"
     "{\"key\":\"status\",\"name\":\"Status\",\"type\":\"enum\",\"options\":[\"Loading\",\"Ready\",\"Not found\",\"Error\"],\"access\":\"read\"},"
@@ -1235,40 +1308,81 @@ static const char CHAIN_PARAMS_JSON[] =
  * same hierarchy for the chain host's own parameter table (tests/check_contract.py
  * keeps the two in step).
  *
- * Root knob entries 0-7 are the Sound page, 8-15 the Effects page (switches
- * on top, the slot's effect type below). The Amp level only shows when the
- * current preset has a "Combo" amp (amp_present). */
+ * Root is a menu of sections, in walk order: Instrument, Preset, Velocity
+ * Curve, Character, [Amp], Strike, Mics, Setup. The preset browser is its own
+ * level rather than on root, so it sits where the walk puts it instead of
+ * always first, and it can be called "Preset" (a root browser is hardcoded
+ * "Presets" by the host's planner).
+ *
+ * Character knob entries 0-7 are the sound page, 8-15 the effects page
+ * (switches on top, the slot's effect type below). The Amp level only shows
+ * when the current preset has a "Combo" amp (amp_present). */
+#define STANDARD_ONLY "\"visible_if\":{\"param\":\"standard_licence\",\"truthy\":true}"
+#define STANDARD_HINT "\"visible_if\":{\"param\":\"standard_licence\",\"falsey\":true}"
 static const char UI_HIERARCHY_JSON[] =
     "{\"levels\":{"
     "\"root\":{\"name\":\"Pianoteq\","
-    "\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\","
     "\"params\":[{\"level\":\"instruments\",\"label\":\"Instrument\"},"
-    "{\"key\":\"dynamics\",\"label\":\"Dynamics\"},{\"key\":\"condition\",\"label\":\"Condition\"},"
+    "{\"level\":\"presets\",\"label\":\"Preset\"},"
+    "{\"level\":\"velocity\",\"label\":\"Velocity Curve\"},"
+    "{\"level\":\"character\",\"label\":\"Character\"},"
+    "{\"level\":\"amp\",\"label\":\"Amp\",\"visible_if\":{\"param\":\"amp_present\",\"truthy\":true}},"
+    "{\"level\":\"strike\",\"label\":\"Strike\"},{\"level\":\"mics\",\"label\":\"Mics\"},"
+    "{\"level\":\"setup\",\"label\":\"Setup\"}]},"
+    "\"presets\":{\"name\":\"Preset\","
+    "\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\"},"
+    "\"instruments\":{\"name\":\"Instrument\",\"items_param\":\"instrument_list\","
+    "\"select_param\":\"instrument\",\"navigate_to\":\"presets\"},"
+    "\"character\":{\"name\":\"Character\","
+    "\"params\":[{\"key\":\"dynamics\",\"label\":\"Dynamics\"},{\"key\":\"condition\",\"label\":\"Condition\"},"
     "{\"key\":\"reverb_mix\",\"label\":\"Rev Mix\"},"
     "{\"key\":\"reverb_tone\",\"label\":\"Rev Tone\"},{\"key\":\"reverb_lowcut\",\"label\":\"Rev LowCut\"},"
     "{\"key\":\"reverb_duration\",\"label\":\"Rev Time\"},{\"key\":\"delay_mix\",\"label\":\"Delay Mix\"},"
     "{\"key\":\"fx1_on\",\"label\":\"FX 1\"},{\"key\":\"fx2_on\",\"label\":\"FX 2\"},"
     "{\"key\":\"fx3_on\",\"label\":\"FX 3\"},{\"key\":\"fx1_type\",\"label\":\"FX 1 Type\"},"
-    "{\"key\":\"fx2_type\",\"label\":\"FX 2 Type\"},{\"key\":\"fx3_type\",\"label\":\"FX 3 Type\"},"
-    "{\"level\":\"amp\",\"label\":\"Amp\",\"visible_if\":{\"param\":\"amp_present\",\"truthy\":true}},"
-    "{\"level\":\"velocity\",\"label\":\"Velocity Curve\"},"
-    "{\"level\":\"setup\",\"label\":\"Setup\"}],"
+    "{\"key\":\"fx2_type\",\"label\":\"FX 2 Type\"},{\"key\":\"fx3_type\",\"label\":\"FX 3 Type\"}],"
     "\"knobs\":[\"dynamics\",\"condition\",\"reverb_mix\",\"reverb_tone\","
     "\"reverb_lowcut\",\"reverb_duration\",\"delay_mix\",null,"
     "\"fx1_on\",\"fx2_on\",\"fx3_on\",null,\"fx1_type\",\"fx2_type\",\"fx3_type\",null]},"
-    "\"instruments\":{\"name\":\"Instrument\",\"items_param\":\"instrument_list\","
-    "\"select_param\":\"instrument\",\"navigate_to\":\"root\"},"
     "\"amp\":{\"name\":\"Amp\",\"visible_if\":{\"param\":\"amp_present\",\"truthy\":true},"
     "\"params\":[{\"key\":\"amp_on\",\"label\":\"Amp\"},{\"key\":\"amp_drive\",\"label\":\"Drive\"},"
     "{\"key\":\"amp_bass\",\"label\":\"Bass\"},{\"key\":\"amp_mid\",\"label\":\"Mid\"},"
     "{\"key\":\"amp_treble\",\"label\":\"Treble\"},{\"key\":\"amp_mix\",\"label\":\"Amp Mix\"}],"
     "\"knobs\":[\"amp_on\",\"amp_drive\",\"amp_bass\",\"amp_mid\",\"amp_treble\",\"amp_mix\"]},"
+    /* The Standard-only knobs show only under a Standard licence; under Stage the
+     * page keeps the one that Stage allows and a readout that says why the rest
+     * are missing. */
+    "\"strike\":{\"name\":\"Strike\","
+    "\"params\":[{\"key\":\"hammer_hardness\",\"label\":\"Hardness\"," STANDARD_ONLY "},"
+    "{\"key\":\"hammer_tone\",\"label\":\"Hammer Tone\"," STANDARD_ONLY "},"
+    "{\"key\":\"strike_point\",\"label\":\"Strike Point\"," STANDARD_ONLY "},"
+    "{\"key\":\"soft_level\",\"label\":\"Soft Level\"," STANDARD_ONLY "},"
+    "{\"key\":\"pickup_distance\",\"label\":\"Pickup Dist\"," STANDARD_ONLY "},"
+    "{\"key\":\"pickup_symmetry\",\"label\":\"Pickup Sym\"," STANDARD_ONLY "},"
+    "{\"key\":\"hammer_tine_noise\",\"label\":\"Tine Noise\"," STANDARD_ONLY "},"
+    "{\"key\":\"damper_noise\",\"label\":\"Damper Noise\"},"
+    "{\"key\":\"strike_hint\",\"label\":\"Licence\"," STANDARD_HINT "}],"
+    "\"knobs\":[\"hammer_hardness\",\"hammer_tone\",\"strike_point\",\"soft_level\","
+    "\"pickup_distance\",\"pickup_symmetry\",\"hammer_tine_noise\",\"damper_noise\"]},"
+    "\"mics\":{\"name\":\"Mics\","
+    "\"params\":[{\"key\":\"stereo_width\",\"label\":\"Width\"},"
+    "{\"key\":\"mic_1_bus_1_pan\",\"label\":\"Mic 1 Pan\"},"
+    "{\"key\":\"mic_2_mic_switch\",\"label\":\"Mic 2\"},"
+    "{\"key\":\"mic_3_mic_switch\",\"label\":\"Mic 3\"},"
+    "{\"key\":\"mic_4_mic_switch\",\"label\":\"Mic 4\"},"
+    "{\"key\":\"mic_delay_compensation\",\"label\":\"Delay Comp\"," STANDARD_ONLY "},"
+    "{\"key\":\"lid\",\"label\":\"Lid\"," STANDARD_ONLY "},"
+    "{\"key\":\"lid_position\",\"label\":\"Lid Pos\"," STANDARD_ONLY "},"
+    "{\"key\":\"mics_hint\",\"label\":\"Licence\"," STANDARD_HINT "}],"
+    "\"knobs\":[\"stereo_width\",\"mic_1_bus_1_pan\",\"mic_2_mic_switch\",\"mic_3_mic_switch\","
+    "\"mic_4_mic_switch\",\"mic_delay_compensation\",\"lid\",\"lid_position\"]},"
     "\"velocity\":{\"name\":\"Velocity Curve\",\"items_param\":\"velocity_list\","
     "\"select_param\":\"velocity_curve\"},"
     "\"setup\":{\"name\":\"Setup\","
     "\"params\":[{\"key\":\"gain\",\"label\":\"Gain\"},{\"key\":\"buffer\",\"label\":\"Buffer\"},"
+    "{\"key\":\"standard_licence\",\"label\":\"Std Licence\"},"
     "{\"key\":\"status\",\"label\":\"Status\"},{\"key\":\"underruns\",\"label\":\"Xruns\"}],"
-    "\"knobs\":[\"gain\",\"buffer\",\"status\",\"underruns\"]}"
+    "\"knobs\":[\"gain\",\"buffer\",\"standard_licence\",\"status\",\"underruns\"]}"
     "}}";
 
 static int copy_out(const char *src, int len, char *buf, int buf_len) {
@@ -1303,6 +1417,9 @@ static int v2_get_param(void *instance, const char *key, char *buf, int buf_len)
     }
     if (!strcmp(key, "gain")) return snprintf(buf, buf_len, "%.1f", atomic_load(&in->gain_db));
     if (!strcmp(key, "buffer")) return snprintf(buf, buf_len, "%d", atomic_load(&in->buffer_blocks));
+    if (!strcmp(key, "standard_licence")) return snprintf(buf, buf_len, "%s", atomic_load(&in->standard_licence) ? "On" : "Off");
+    /* The Standard pages' readout when the licence is Stage: nothing to turn. */
+    if (!strcmp(key, "strike_hint") || !strcmp(key, "mics_hint")) return snprintf(buf, buf_len, "Standard only");
     if (!strcmp(key, "status")) return snprintf(buf, buf_len, "%s", STATUS_NAMES[atomic_load(&in->status)]);
     if (!strcmp(key, "underruns")) return snprintf(buf, buf_len, "%u", atomic_load(&in->underruns));
 
@@ -1322,11 +1439,31 @@ static int v2_get_param(void *instance, const char *key, char *buf, int buf_len)
         return copy_out(in->instrument_list_json, in->instrument_list_len, buf, buf_len);
     }
     if (!strcmp(key, "state")) {
-        int n = snprintf(buf, buf_len, "{\"gain\":%.1f,\"buffer\":%d", atomic_load(&in->gain_db),
-                         atomic_load(&in->buffer_blocks));
+        int n = snprintf(buf, buf_len, "{\"gain\":%.1f,\"buffer\":%d,\"standard_licence\":%d", atomic_load(&in->gain_db),
+                         atomic_load(&in->buffer_blocks), atomic_load(&in->standard_licence));
         const char *instrument = NULL, *name = NULL;
-        if (atomic_load(&in->pending)) { instrument = in->pending_instrument; name = in->pending_preset; }
-        else if (ready) { instrument = in->presets[cur].instrument; name = in->presets[cur].name; }
+
+        /* Check for a saved custom preset name first (set via set_param("state")).
+         * This ensures custom presets are retained across set changes. */
+        pthread_mutex_lock(&in->cur_name_lock);
+        if (in->cur_preset_name[0]) {
+            instrument = in->cur_instrument;
+            name = in->cur_preset_name;
+        }
+        pthread_mutex_unlock(&in->cur_name_lock);
+
+        /* Fall back to pending or factory presets if no custom name is saved. */
+        if (!name) {
+            if (atomic_load(&in->pending)) {
+                instrument = in->pending_instrument;
+                name = in->pending_preset;
+            }
+            else if (ready) {
+                instrument = in->presets[cur].instrument;
+                name = in->presets[cur].name;
+            }
+        }
+
         if (name && n < buf_len) {
             char ei[NAME_LEN * 2], en[NAME_LEN * 2];
             json_escape(ei, sizeof ei, instrument);

@@ -19,7 +19,7 @@ echo "--- contract"
 python3 tests/check_contract.py /tmp/contract.json src/pianoteq/module.json ${FIX:-}
 
 if [ "${FULL:-0}" != 1 ]; then
-    echo "(set PIANOTEQ_DIR and PRESETS to run the full test against Pianoteq)"
+    echo "(put your Pianoteq download in pianoteq_binaries/ to also run the full test against Pianoteq)"
     exit 0
 fi
 

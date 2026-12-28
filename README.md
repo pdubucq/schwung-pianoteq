@@ -16,21 +16,24 @@ velocity curves are on the Move's knobs.
 
 ```
  Instrument   list of instruments; choosing one opens its presets
- Sound        Dynamics  Condition  Rev Mix  Rev Tone  Rev LowCut  Rev Time  Delay Mix
- Effects      FX 1  FX 2  FX 3          (switches)
+ Preset       the chosen instrument's presets; turning through them loads each one
+ Velocity     list of your velocity curves
+ Character    Dynamics  Condition  Rev Mix  Rev Tone  Rev LowCut  Rev Time  Delay Mix
+              FX 1  FX 2  FX 3          (switches)
               FX 1 Type  FX 2 Type  FX 3 Type   (what the preset put in each slot)
  Amp          Amp  Drive  Bass  Mid  Treble  Amp Mix     (only with a "Combo" amp)
- Velocity     list of your velocity curves
- Setup        Gain  Buffer  Status  Xruns
+ Strike       hammer, strike point and pickup voicing
+ Mics         Width  Mic 1 Pan  Mic 2-4 on/off
+ Setup        Gain  Buffer  Std Licence  Status  Xruns
 ```
 
-- **Presets** - *Instrument* lists the instruments in your preset table;
+- **Preset** - *Instrument* lists the instruments in your preset table;
   choosing one opens its presets, and turning through them loads each one.
-- **Sound** - values are Pianoteq's own 0..1 scale shown as 0-100. A knob
+- **Character** - values are Pianoteq's own 0..1 scale shown as 0-100. A knob
   starts at the current preset's value and is reset by choosing another preset.
   *Condition* goes from mint to worn. *Delay Mix* drives whichever effect slot
   holds the preset's delay (and switches it on); presets without a delay ignore it.
-- **Effects** - Pianoteq has three effect slots, filled by each preset (delay,
+- **Character, page 2** - Pianoteq has three effect slots, filled by each preset (delay,
   EQ, compressor, tremolo, chorus, amp, ...). The plugin can switch them but not
   choose what they hold, so this page switches them and shows what each holds.
   For a different effect, switch Pianoteq's off and add a Schwung audio effect
@@ -58,9 +61,14 @@ You need:
   - licensed: the "Linux" archive in your Modartt user area (a separate download
     from the trial).
 
-  Unpack it. You get a folder (here `"<Pianoteq folder>"`) with `arm-64bit/`
-  (used on the Move) and `x86-64bit/` (used on your computer to build the preset
-  table and run the tests).
+  Unpack it and put the folder in **`pianoteq_binaries/`** at the root of this
+  repository (gitignored, so your copy is never committed). Either rename the
+  unpacked folder to `pianoteq_binaries`, or drop it in as is - the scripts find
+  it one level down. It holds `arm-64bit/` (used on the Move) and `x86-64bit/`
+  (used on your computer to build the preset table and run the tests).
+
+  Every script below finds it there by default. Pass an explicit path (or set
+  `PIANOTEQ_DIR`) only if you keep the download somewhere else.
 
 ### 1. Build from Source
 
@@ -98,41 +106,68 @@ export DEVICE=ableton@move.local   # or ableton@<your Move's IP address>
 ### 3. Put Pianoteq on the Move
 
 ```bash
-tools/install_pianoteq.sh "<Pianoteq folder>"
+tools/install_pianoteq.sh
 ```
 
-This copies `arm-64bit/Pianoteq 9.lv2` to
-`/data/UserData/pianoteq/pianoteq.lv2` on the Move. (By hand: copy that
+With no arguments this uses `pianoteq_binaries/` and, when there is one,
+`presets.tsv` from the repository root. This copies `arm-64bit/Pianoteq 9.lv2`
+to `/data/UserData/pianoteq/pianoteq.lv2` on the Move. (By hand: copy that
 folder there, renamed to `pianoteq.lv2` - any `*.lv2` folder in
 `/data/UserData/pianoteq/` is found.)
 
-### 3. Build the preset table
+### 4. Build the preset table
 
 The plugin cannot list or report its presets, so the table is built once on
 your computer from the x86-64 standalone in your download. In **WSL** on Windows
 (it needs Docker and Python 3), or any Linux/macOS shell:
 
 ```bash
-tools/export_presets.sh "<Pianoteq folder>" presets.tsv
-# licensed: keep only your instrument packs (see LICENSE_ACTIVATION.md)
-PACKS="Electric,Steinway B" tools/export_presets.sh "<Pianoteq folder>" presets.tsv
+tools/export_presets.sh                 # pianoteq_binaries/ -> presets.tsv
+# licensed: keep only your instrument packs (see LICENSE_ACTIVATION.md);
+# the names are the export's bundle names, one factory-presets-<pack>.lv2 per pack
+PACKS="Electric,Steinway B" tools/export_presets.sh
 ```
 
 Then install it (from where SSH works):
 
 ```bash
-tools/install_pianoteq.sh "<Pianoteq folder>" presets.tsv
+tools/install_pianoteq.sh               # also uploads presets.tsv
 ```
 
 It takes about three minutes and writes one line per preset: instrument, name,
-the preset itself, and its starting values for the knobs.
+the preset itself, and its starting values for the knobs. `JOBS` (default 8)
+sets how many parameter dumps run in parallel.
 
-### 4. Play
+#### Your own presets
+
+Presets you save in desktop Pianoteq (its *My Presets* folder) can be part of
+the table:
+
+1. Copy their `.fxp` files into `custom_presets/` in this repository. A preset is
+   matched by name: the filename without `.fxp` must equal the preset name
+   (case doesn't matter). The export feeds the files to the headless Pianoteq
+   itself, so they don't need to be in your download's preset folder.
+2. Run the export as above. Matching presets appear under the instrument
+   **Custom Presets** (at the end of the instrument list); `PACKS` filters
+   factory packs only and never drops them.
+
+After adding or changing presets, refresh just that group - it skips the
+factory parameter dumps, so it is much faster than a full export:
+
+```bash
+tools/export_presets.sh --custom-only
+```
+
+It rewrites only the Custom Presets lines and leaves the factory lines as they
+are. It needs an existing `presets.tsv` (run the full export first), and leaves
+the table untouched when no `.fxp` file matches a preset in the export.
+
+### 5. Play
 
 Load **Pianoteq** into a Schwung slot. The first load takes about 10 seconds
 (Status shows Loading); after that, switching away and back is instant.
 
-### 5. Licensed version: activate
+### 6. Licensed version: activate
 
 The trial needs no activation. After buying Pianoteq, follow
 [LICENSE_ACTIVATION.md](LICENSE_ACTIVATION.md) - activation runs on the Move,
@@ -143,7 +178,7 @@ over SSH, with a script that asks for your serial number.
 ```
 /data/UserData/pianoteq/
   pianoteq.lv2/        Pianoteq's ARM LV2 plugin (from your download)
-  presets.tsv          the preset table (step 3)
+  presets.tsv          the preset table (step 4)
   velocity/*.txt       your velocity curves (optional)
   config/  data/       Pianoteq's own settings and licence (created by Pianoteq)
 /data/UserData/schwung/modules/sound_generators/pianoteq/
@@ -193,13 +228,19 @@ helps a little; *Xruns* counts the blocks that came too late.
 ## Development
 
 ```bash
-./scripts/test.sh                 # contract check: module.json vs the plugin
-PIANOTEQ_DIR="<Pianoteq folder>" PRESETS=presets.tsv ./scripts/test.sh
-                                  # + full test against the x86-64 Pianoteq
+./scripts/test.sh                 # contract check: module.json vs the plugin;
+                                  # + full test against the x86-64 Pianoteq when
+                                  # pianoteq_binaries/ and presets.tsv are there
 ./scripts/build.sh                # cross-build for the Move into dist/
 ./scripts/install.sh              # copy to the Move
 ./scripts/release.sh 0.5.0        # GitHub release (needs gh)
 ```
+
+The full test's audio-level checks need a Pianoteq that makes sound: an
+activated copy, or the trial download (its 8 silenced notes don't include
+middle C, the note the test plays). With an unactivated licensed copy in Docker
+they are reported as SKIP with a note; every other check - presets, knobs,
+switches, state round-trip, reloads - still runs and still gates.
 
 `tests/host_test.c` loads the module the way Schwung's chain host does and
 drives it against a real Pianoteq: presets, knobs (checked by ear - Condition
@@ -230,8 +271,9 @@ what the plugin serves (see below).
 - **Settings.** Move runs with `HOME=/`, where Pianoteq cannot create its
   settings folder; the module points `XDG_CONFIG_HOME` / `XDG_DATA_HOME` at
   `/data/UserData/pianoteq/` so settings and the licence persist.
-- **Presets** are Pianoteq's own factory presets, exported by its standalone as
-  LV2 presets and restored through the plugin's state interface.
+- **Presets** are Pianoteq's own presets - the factory ones and yours from
+  `custom_presets/` - exported by its standalone as LV2 presets and restored
+  through the plugin's state interface.
 - **Parameters** go to Pianoteq as LV2 `patch:Set` messages. Pianoteq applies
   them asynchronously and cannot report them, hence the knob values recorded
   per preset, and turned knobs are re-sent a few times after each preset load.
@@ -243,6 +285,12 @@ what the plugin serves (see below).
 [PIANOTEQ_PARAMETERS.md](PIANOTEQ_PARAMETERS.md) lists all 215 parameters the
 plugin accepts and which ones Pianoteq Stage lets you change.
 
+The **Strike** and **Mics** pages expose sixteen of them. Pianoteq Stage locks
+ten of those, so they show only while **Setup → Std Licence** is On (the
+default): turn it Off on a Stage licence and the page says "Standard only" in
+their place. The other six (Damper Noise,
+Width, Mic 1 Pan, Mic 2–4) work on Stage and are always shown.
+
 ## Layout
 
 ```
@@ -253,6 +301,7 @@ src/pianoteq/        the module
 src/host/plugin_api_v1.h   copy of Schwung's; test.sh checks it has not drifted
 tests/               host_test.c (contract + behaviour), check_contract.py
 scripts/             build, install, test, release; in-docker/ runs inside Docker
+custom_presets/          your own .fxp presets (included as "Custom Presets")
 tools/               export_presets.sh + make_presets.py (preset table),
                      install_pianoteq.sh, activation/ (licence activation)
 ```

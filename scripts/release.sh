@@ -19,7 +19,8 @@
 # .../releases/latest/download/pianoteq-module.tar.gz always resolves.
 #
 # The tests run here are the contract check only. The full test needs a
-# Pianoteq download (PIANOTEQ_DIR / PRESETS, see scripts/test.sh): run it first.
+# Pianoteq download (pianoteq_binaries/ by default - see scripts/test.sh):
+# run it first.
 
 set -euo pipefail
 

@@ -20,14 +20,60 @@
       "levels": {
         "root": {
           "name": "Pianoteq",
-          "list_param": "preset",
-          "count_param": "preset_count",
-          "name_param": "preset_name",
           "params": [
             {
               "level": "instruments",
               "label": "Instrument"
             },
+            {
+              "level": "presets",
+              "label": "Preset"
+            },
+            {
+              "level": "velocity",
+              "label": "Velocity Curve"
+            },
+            {
+              "level": "character",
+              "label": "Character"
+            },
+            {
+              "level": "amp",
+              "label": "Amp",
+              "visible_if": {
+                "param": "amp_present",
+                "truthy": true
+              }
+            },
+            {
+              "level": "strike",
+              "label": "Strike"
+            },
+            {
+              "level": "mics",
+              "label": "Mics"
+            },
+            {
+              "level": "setup",
+              "label": "Setup"
+            }
+          ]
+        },
+        "presets": {
+          "name": "Preset",
+          "list_param": "preset",
+          "count_param": "preset_count",
+          "name_param": "preset_name"
+        },
+        "instruments": {
+          "name": "Instrument",
+          "items_param": "instrument_list",
+          "select_param": "instrument",
+          "navigate_to": "presets"
+        },
+        "character": {
+          "name": "Character",
+          "params": [
             {
               "key": "dynamics",
               "name": "Dynamics",
@@ -185,22 +231,6 @@
                 "Other"
               ],
               "access": "read"
-            },
-            {
-              "level": "amp",
-              "label": "Amp",
-              "visible_if": {
-                "param": "amp_present",
-                "truthy": true
-              }
-            },
-            {
-              "level": "velocity",
-              "label": "Velocity Curve"
-            },
-            {
-              "level": "setup",
-              "label": "Setup"
             }
           ],
           "knobs": [
@@ -221,12 +251,6 @@
             "fx3_type",
             null
           ]
-        },
-        "instruments": {
-          "name": "Instrument",
-          "items_param": "instrument_list",
-          "select_param": "instrument",
-          "navigate_to": "root"
         },
         "amp": {
           "name": "Amp",
@@ -294,6 +318,235 @@
             "amp_mix"
           ]
         },
+        "strike": {
+          "name": "Strike",
+          "params": [
+            {
+              "key": "hammer_hardness",
+              "name": "Hardness",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "visible_if": {
+                "param": "standard_licence",
+                "truthy": true
+              }
+            },
+            {
+              "key": "hammer_tone",
+              "name": "Hammer Tone",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "visible_if": {
+                "param": "standard_licence",
+                "truthy": true
+              }
+            },
+            {
+              "key": "strike_point",
+              "name": "Strike Point",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "visible_if": {
+                "param": "standard_licence",
+                "truthy": true
+              }
+            },
+            {
+              "key": "soft_level",
+              "name": "Soft Level",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "visible_if": {
+                "param": "standard_licence",
+                "truthy": true
+              }
+            },
+            {
+              "key": "pickup_distance",
+              "name": "Pickup Dist",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "visible_if": {
+                "param": "standard_licence",
+                "truthy": true
+              }
+            },
+            {
+              "key": "pickup_symmetry",
+              "name": "Pickup Sym",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "visible_if": {
+                "param": "standard_licence",
+                "truthy": true
+              }
+            },
+            {
+              "key": "hammer_tine_noise",
+              "name": "Tine Noise",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "visible_if": {
+                "param": "standard_licence",
+                "truthy": true
+              }
+            },
+            {
+              "key": "damper_noise",
+              "name": "Damper Noise",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "strike_hint",
+              "name": "Licence",
+              "type": "enum",
+              "options": [
+                "Standard only"
+              ],
+              "access": "read",
+              "visible_if": {
+                "param": "standard_licence",
+                "falsey": true
+              }
+            }
+          ],
+          "knobs": [
+            "hammer_hardness",
+            "hammer_tone",
+            "strike_point",
+            "soft_level",
+            "pickup_distance",
+            "pickup_symmetry",
+            "hammer_tine_noise",
+            "damper_noise"
+          ]
+        },
+        "mics": {
+          "name": "Mics",
+          "params": [
+            {
+              "key": "stereo_width",
+              "name": "Width",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "mic_1_bus_1_pan",
+              "name": "Mic 1 Pan",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1
+            },
+            {
+              "key": "mic_2_mic_switch",
+              "name": "Mic 2",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ]
+            },
+            {
+              "key": "mic_3_mic_switch",
+              "name": "Mic 3",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ]
+            },
+            {
+              "key": "mic_4_mic_switch",
+              "name": "Mic 4",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ]
+            },
+            {
+              "key": "mic_delay_compensation",
+              "name": "Delay Comp",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ],
+              "visible_if": {
+                "param": "standard_licence",
+                "truthy": true
+              }
+            },
+            {
+              "key": "lid",
+              "name": "Lid",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ],
+              "visible_if": {
+                "param": "standard_licence",
+                "truthy": true
+              }
+            },
+            {
+              "key": "lid_position",
+              "name": "Lid Pos",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "visible_if": {
+                "param": "standard_licence",
+                "truthy": true
+              }
+            },
+            {
+              "key": "mics_hint",
+              "name": "Licence",
+              "type": "enum",
+              "options": [
+                "Standard only"
+              ],
+              "access": "read",
+              "visible_if": {
+                "param": "standard_licence",
+                "falsey": true
+              }
+            }
+          ],
+          "knobs": [
+            "stereo_width",
+            "mic_1_bus_1_pan",
+            "mic_2_mic_switch",
+            "mic_3_mic_switch",
+            "mic_4_mic_switch",
+            "mic_delay_compensation",
+            "lid",
+            "lid_position"
+          ]
+        },
         "velocity": {
           "name": "Velocity Curve",
           "items_param": "velocity_list",
@@ -323,6 +576,16 @@
               "default": 2
             },
             {
+              "key": "standard_licence",
+              "name": "Standard Licence",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ],
+              "default": 1
+            },
+            {
               "key": "status",
               "name": "Status",
               "type": "enum",
@@ -348,6 +611,7 @@
           "knobs": [
             "gain",
             "buffer",
+            "standard_licence",
             "status",
             "underruns"
           ]

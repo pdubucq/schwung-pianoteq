@@ -20,7 +20,7 @@
       ]
     },
     {
-      "title": "Presets",
+      "title": "Preset",
       "lines": [
         "Instrument opens a",
         "list of instruments.",
@@ -40,7 +40,7 @@
       "title": "Pages",
       "children": [
         {
-          "title": "Sound",
+          "title": "Character",
           "lines": [
             "Dynamics, Condition",
             "(mint to worn),",
@@ -55,7 +55,7 @@
           ]
         },
         {
-          "title": "Effects",
+          "title": "Character 2",
           "lines": [
             "FX 1-3 switch",
             "Pianoteq's three",
@@ -83,6 +83,32 @@
           ]
         },
         {
+          "title": "Strike",
+          "lines": [
+            "Damper Noise works",
+            "on either licence.",
+            "",
+            "Hammer, strike and",
+            "pickup voicing are",
+            "Standard licence",
+            "only: on a Stage",
+            "licence the page",
+            "says so instead."
+          ]
+        },
+        {
+          "title": "Mics",
+          "lines": [
+            "Width, Mic 1 Pan and",
+            "Mic 2-4 on/off work",
+            "on either licence.",
+            "",
+            "Delay Comp, Lid and",
+            "Lid Pos are Standard",
+            "licence only."
+          ]
+        },
+        {
           "title": "Setup",
           "lines": [
             "Gain: output level.",
@@ -90,6 +116,11 @@
             "rendered ahead. More",
             "is safer, less is",
             "faster.",
+            "Std Licence: On by",
+            "default. Turn it",
+            "Off on a Stage",
+            "licence to hide the",
+            "Standard-only knobs.",
             "Status: Loading or",
             "Ready.",
             "Xruns: blocks that",

@@ -7,15 +7,19 @@
 #                                Pianoteq.
 #   ./scripts/test.sh --fix      same, rewriting module.json's copy of the hierarchy
 #
-#   PIANOTEQ_DIR="<your Pianoteq folder>" PRESETS=<presets.tsv> ./scripts/test.sh
-#                                also runs tests/host_test.c against the x86-64
-#                                Pianoteq plugin from your download: presets,
-#                                knobs, effect switches, amp, velocity curves,
-#                                saved state, reloads and exit.
+#   With the Pianoteq download in pianoteq_binaries/ (the default - see
+#   scripts/pianoteq_dir.sh) and a presets.tsv in the repository root, the full
+#   test against the x86-64 Pianoteq runs too: presets, knobs, effect switches,
+#   amp, velocity curves, saved state, reloads and exit. An unactivated
+#   licensed copy renders silence in Docker; the test detects that and reports
+#   its audio-level checks as SKIP (activate a copy, or point PIANOTEQ_DIR at
+#   the trial download, for real audio checks). PIANOTEQ_DIR / PRESETS
+#   override for setups that keep them somewhere else.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO="$(pwd)"
 . scripts/docker.sh
+. scripts/pianoteq_dir.sh
 IMAGE="$(builder_image "$REPO")"
 FIX=""
 [ "${1:-}" = "--fix" ] && FIX="--fix"
@@ -34,9 +38,21 @@ fi
 
 MOUNTS=(-v "$(docker_path "$REPO")":/work)
 FULL=0
+# The download: PIANOTEQ_DIR when set, else pianoteq_binaries/ if it is there.
 if [ -n "${PIANOTEQ_DIR:-}" ]; then
-    [ -n "${PRESETS:-}" ] || { echo "FAIL: PIANOTEQ_DIR needs PRESETS=<presets.tsv> too"; exit 1; }
-    MOUNTS+=(-v "$(docker_path "$(cd "$PIANOTEQ_DIR" && pwd)")":/ptq:ro
+    PIANOTEQ_DIR="$(pianoteq_dir "$PIANOTEQ_DIR")"
+elif PIANOTEQ_DIR="$(pianoteq_dir 2>/dev/null)"; then
+    :
+else
+    PIANOTEQ_DIR=""
+fi
+if [ -n "$PIANOTEQ_DIR" ]; then
+    # The preset table: PRESETS when set, else presets.tsv in the repository root.
+    if [ -z "${PRESETS:-}" ] && [ -f "$REPO/presets.tsv" ]; then
+        PRESETS="$REPO/presets.tsv"
+    fi
+    [ -n "${PRESETS:-}" ] || { echo "FAIL: no presets.tsv. Run tools/export_presets.sh first (it needs the Pianoteq download)."; exit 1; }
+    MOUNTS+=(-v "$(docker_path "$PIANOTEQ_DIR")":/ptq:ro
              -v "$(docker_path "$(cd "$(dirname "$PRESETS")" && pwd)/$(basename "$PRESETS")")":/presets.tsv:ro)
     FULL=1
 fi

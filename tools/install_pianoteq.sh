@@ -5,11 +5,19 @@
 # on Windows). Only with no Pianoteq loaded in a slot: the module would still
 # be using the plugin being replaced.
 #
-# Usage: tools/install_pianoteq.sh "<path to the 'Pianoteq 9' folder>" [presets.tsv]
+# Usage: tools/install_pianoteq.sh ["<path to the 'Pianoteq 9' folder>"] [presets.tsv]
+#   With no arguments: pianoteq_binaries/ (the default - see
+#   scripts/pianoteq_dir.sh) and presets.tsv from the repository root, if there
+#   is one. Pass paths only if your download lives elsewhere.
 #   DEVICE     the Move, as user@address (default ableton@move.local)
 set -euo pipefail
-PTQ_DIR="$(cd "$1" && pwd)"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+. "$REPO/scripts/pianoteq_dir.sh"
+PTQ_DIR="$(pianoteq_dir "${1:-}")"
 TSV="${2:-}"
+if [ -z "$TSV" ] && [ -f "$REPO/presets.tsv" ]; then
+    TSV="$REPO/presets.tsv"
+fi
 DEVICE="${DEVICE:-ableton@move.local}"
 DEST=/data/UserData/pianoteq
 

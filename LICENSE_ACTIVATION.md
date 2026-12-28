@@ -31,7 +31,8 @@ export DEVICE=ableton@move.local   # or ableton@<your Move's IP address>
 
 Download the **Linux** version from your Modartt user area (it is a separate
 download from the trial) and unpack it, so that you have a folder containing
-`arm-64bit/` and `x86-64bit/`. Below it is called `"<Pianoteq folder>"`.
+`arm-64bit/` and `x86-64bit/`. Put it in `pianoteq_binaries/` at the root of
+this repository - the default every script uses (see README.md).
 
 ## 2. Make sure no Pianoteq is loaded on the Move
 
@@ -45,8 +46,8 @@ key), and would erase the new activation.
 ## 3. Install the licensed plugin and prepare the activation
 
 ```bash
-tools/install_pianoteq.sh "<Pianoteq folder>"
-tools/activation/deploy.sh "<Pianoteq folder>"
+tools/install_pianoteq.sh
+tools/activation/deploy.sh
 ```
 
 `install_pianoteq.sh` replaces the trial plugin on the Move with the licensed
@@ -88,8 +89,8 @@ licence covers - the `"addons"` from step 4, for example
 `["Electric","Steinway B",""]`. See [README.md](README.md), step 4:
 
 ```bash
-PACKS="Electric,Steinway B" tools/export_presets.sh "<Pianoteq folder>" presets.tsv
-tools/install_pianoteq.sh "<Pianoteq folder>" presets.tsv
+PACKS="Electric,Steinway B" tools/export_presets.sh
+tools/install_pianoteq.sh
 ```
 
 ## 6. Use it

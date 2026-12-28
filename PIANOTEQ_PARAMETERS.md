@@ -4,7 +4,7 @@ All 215 parameters the headless plugin accepts (as LV2 patch messages, value 0..
 with what Pianoteq **Stage** allows: **123 editable**, 92 locked
 (a locked parameter ignores changes). Values are those of the preset "Steinway B Warm".
 
-- **On a knob**: already on the module's first knob page (Delay Mix is the `DelMix`
+- **On a knob**: already on the module's Character page (Delay Mix is the `DelMix`
   parameter of whichever effect slot holds the preset's delay).
 - Effect slots are generic: the labels in *italics* are what this preset puts in each slot;
   another preset can fill the slot with a different effect and parameter meanings.

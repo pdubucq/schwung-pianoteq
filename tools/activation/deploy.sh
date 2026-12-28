@@ -7,13 +7,15 @@
 # Run it where `ssh ableton@<move>` works. On Windows that is Git Bash, which
 # has no Docker of its own: the build then runs in WSL's Docker.
 #
-# Usage: tools/activation/deploy.sh "<path to the licensed 'Pianoteq 9' folder>"
+# Usage: tools/activation/deploy.sh ["<path to the licensed 'Pianoteq 9' folder>"]
+#   (no argument: pianoteq_binaries/, the default - see scripts/pianoteq_dir.sh)
 #   DEVICE         the Move, as user@address (default ableton@move.local)
 #   PIANOTEQ_BIN   the standalone's file name in arm-64bit/, if it cannot be found
 #   WSL_DISTRO     the WSL distribution with Docker (default Ubuntu)
 set -euo pipefail
-PTQ_DIR="$(cd "$1" && pwd)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$HERE/../../scripts/pianoteq_dir.sh"
+PTQ_DIR="$(pianoteq_dir "${1:-}")"
 DEVICE="${DEVICE:-ableton@move.local}"
 DEST=/data/UserData/pianoteq/activation
 . "$HERE/../../scripts/docker.sh"
