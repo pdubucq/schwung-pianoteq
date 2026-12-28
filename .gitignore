@@ -15,3 +15,14 @@ __pycache__/
 .idea/
 *.code-workspace
 .DS_Store
+.devcontainer/
+
+# Folder for Pianoteq binaries
+pianoteq_binaries/  
+
+# Custom presets (depends on license and personal usage)
+presets.tsv
+custom_presets/
+
+# ideas and plans
+plan*.md
