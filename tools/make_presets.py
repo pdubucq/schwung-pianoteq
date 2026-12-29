@@ -273,7 +273,14 @@ def main():
     with open(list_file, encoding="utf-8") as file:
         order = [line.strip() for line in file if line.strip()]
 
+    # User presets are listed bank-qualified ("My Presets/<name>") while their
+    # LV2 labels are bare; index them under the bare name too so labels find
+    # their parameter dump. Factory names never contain "/", so they are
+    # unaffected - and a bare user name never displaces a factory namesake.
     position = {name: i for i, name in enumerate(order)}
+    for i, name in enumerate(order):
+        if "/" in name:
+            position.setdefault(name.rsplit("/", 1)[-1], i)
 
     def knobs_for(name):
         if not params_dir or name not in position:

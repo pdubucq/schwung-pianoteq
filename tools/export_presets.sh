@@ -98,8 +98,18 @@ fi
 docker_run "$IN_CONTAINER" --headless --list-presets > "$WORK/list.txt"
 
 # The LV2 export supplies the lean state blobs. Parameter dumps, which are the
-# slow part, are restricted to custom presets in --custom-only mode.
-docker_run "$IN_CONTAINER" --headless --export-lv2-presets /work/lv2 >/dev/null
+# slow part, are restricted to custom presets in --custom-only mode. The export
+# covers builtin presets only unless told otherwise, so custom_presets/ (which
+# land in the user bank "My Presets") need a second pass with
+# --export-presets-filter user; --custom-only skips the builtin pass entirely.
+if (( CUSTOM_ONLY )); then
+    docker_run "$IN_CONTAINER" --headless \
+        --export-presets-filter user --export-lv2-presets /work/lv2 >/dev/null
+else
+    docker_run "$IN_CONTAINER" --headless --export-lv2-presets /work/lv2 >/dev/null
+    docker_run "$IN_CONTAINER" --headless \
+        --export-presets-filter user --export-lv2-presets /work/lv2 >/dev/null
+fi
 
 python3 - "$WORK/list.txt" "$CUSTOM_DIR" "$WORK/dump-jobs.tsv" "$CUSTOM_ONLY" <<'PY'
 import os
@@ -118,7 +128,10 @@ with open(list_file, encoding="utf-8") as src, open(jobs_file, "w", encoding="ut
         name = raw.strip()
         if not name:
             continue
-        if custom_only and name.casefold() not in custom_names:
+        # User presets are listed bank-qualified ("My Presets/<name>"); match
+        # on the bare name, but keep the full name for --preset.
+        stem = name.rsplit("/", 1)[-1]
+        if custom_only and stem.casefold() not in custom_names:
             continue
         dst.write(f"{line_number}\t{name}\n")
 PY
